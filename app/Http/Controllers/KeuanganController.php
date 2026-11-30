@@ -1032,23 +1032,25 @@ class KeuanganController extends Controller {
         $displayOpeningBalanceCents = $sourceFilter === 'Kas Tunai'
             ? $openingCashCents
             : ($sourceFilter === 'Bank' ? $openingBankCents : $openingBalanceCents);
-        $runningBalanceCents = $displayOpeningBalanceCents;
+        // Opening balances are represented as rows in the combined ledger, so
+        // start from zero and apply each book's opening amount exactly once.
+        $runningBalanceCents = 0;
         foreach ($entries as $index => $entry) {
-            if ($entry['transaksi'] !== 'Sisa Saldo Bulan Sebelumnya') {
-                $runningBalanceCents += (int) round(((float) ($entry['pemasukan'] ?? 0) - (float) ($entry['pengeluaran'] ?? 0)) * 100);
-            }
+            $runningBalanceCents += (int) round(((float) ($entry['pemasukan'] ?? 0) - (float) ($entry['pengeluaran'] ?? 0)) * 100);
             $entry['saldo'] = $runningBalanceCents / 100;
             $entries[$index] = $entry;
         }
+
+        // Keep the totals tied to the selected period/source, not to the text
+        // search result currently visible in the table.
+        $transactionEntries = $entries->reject(fn ($entry) => $entry['transaksi'] === 'Sisa Saldo Bulan Sebelumnya');
+        $totalPemasukan = $transactionEntries->sum(fn ($entry) => (float) ($entry['pemasukan'] ?? 0));
+        $totalPengeluaran = $transactionEntries->sum(fn ($entry) => (float) ($entry['pengeluaran'] ?? 0));
 
         if ($search !== '') {
             $needle = mb_strtolower($search);
             $entries = $entries->filter(fn ($entry) => str_contains(mb_strtolower(implode(' ', [$entry['source'], $entry['kode_akun'], $entry['transaksi']])), $needle))->values();
         }
-
-        $transactionEntries = $entries->reject(fn ($entry) => $entry['transaksi'] === 'Sisa Saldo Bulan Sebelumnya');
-        $totalPemasukan = $transactionEntries->sum(fn ($entry) => (float) ($entry['pemasukan'] ?? 0));
-        $totalPengeluaran = $transactionEntries->sum(fn ($entry) => (float) ($entry['pengeluaran'] ?? 0));
         $availableYears = $periods->pluck('tahun')->unique()->sortDesc()->values();
 
         return view('keuangan.buku-kas-umum-detail', compact(

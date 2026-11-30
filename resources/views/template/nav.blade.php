@@ -81,7 +81,7 @@
                 </li>
                 <li class="sidebar-item">
                     <a href="{{ route('keuangan.buku-kas-umum') }}"
-                       class="sidebar-link {{ request()->routeIs('keuangan.buku-kas-umum') ? 'active' : '' }}">
+                       class="sidebar-link {{ request()->routeIs('keuangan.buku-kas-umum*') ? 'active' : '' }}">
                         <span><i class="ti ti-report-money"></i></span>
                         <span class="hide-menu">Buku Kas Umum</span>
                     </a>

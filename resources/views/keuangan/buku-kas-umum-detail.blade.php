@@ -44,7 +44,7 @@
         <div class="col-xl-3 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><small class="text-muted">Sisa saldo sebelumnya</small><div class="fw-bold fs-5 text-primary">Rp {{ number_format($displayOpeningBalanceCents / 100, 0, ',', '.') }}</div></div></div></div>
         <div class="col-xl-3 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><small class="text-muted">Total penerimaan</small><div class="fw-bold fs-5 text-success">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</div></div></div></div>
         <div class="col-xl-3 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><small class="text-muted">Total pengeluaran</small><div class="fw-bold fs-5 text-danger">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</div></div></div></div>
-        <div class="col-xl-3 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><small class="text-muted">Saldo gabungan</small><div class="fw-bold fs-5 text-dark">Rp {{ number_format(($displayOpeningBalanceCents / 100) + $totalPemasukan - $totalPengeluaran, 0, ',', '.') }}</div></div></div></div>
+        <div class="col-xl-3 col-sm-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><small class="text-muted">Saldo gabungan</small><div class="fw-bold fs-5 text-dark">Rp {{ number_format($totalPemasukan - $totalPengeluaran, 0, ',', '.') }}</div></div></div></div>
     </div>
 
     <div class="card shadow-sm border-0 rounded-3" style="border: 1px solid #ebf1f6;">
@@ -115,7 +115,7 @@
                         @endforelse
                     </tbody>
                     @if($entries->isNotEmpty())
-                    <tfoot class="table-light fw-semibold"><tr><td colspan="6" class="ps-3">Total transaksi periode ini</td><td class="text-end text-success">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</td><td class="text-end text-danger">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</td><td class="text-end">Rp {{ number_format(($displayOpeningBalanceCents / 100) + $totalPemasukan - $totalPengeluaran, 0, ',', '.') }}</td><td colspan="2"></td></tr></tfoot>
+                    <tfoot class="table-light fw-semibold"><tr><td colspan="6" class="ps-3">Total penerimaan &amp; pengeluaran</td><td class="text-end text-success">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</td><td class="text-end text-danger">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</td><td class="text-end">Rp {{ number_format($totalPemasukan - $totalPengeluaran, 0, ',', '.') }}</td><td colspan="2"></td></tr></tfoot>
                     @endif
                 </table>
             </div>

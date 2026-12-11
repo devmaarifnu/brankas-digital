@@ -939,10 +939,20 @@ class KeuanganController extends Controller {
             $period->bank = KeuanganBukuBank::withSum(['transaksi as total_pemasukan' => fn ($query) => $query->where('jenis_transaksi', 'pemasukan')], 'jumlah')
                 ->withSum(['transaksi as total_pengeluaran' => fn ($query) => $query->where('jenis_transaksi', 'pengeluaran')], 'jumlah')
                 ->where('bulan', $period->bulan)->where('tahun', $period->tahun)->first();
-            $period->pemasukan = (float) ($period->kas_tunai->total_pemasukan ?? 0) + (float) ($period->bank->total_pemasukan ?? 0);
+            $cashOpeningBalance = (float) ($period->kas_tunai->saldo_awal ?? 0);
+            if ($period->kas_tunai?->saldo_awal_sumber_id && ($source = $period->kas_tunai->saldoAwalSumber()->first())) {
+                $cashOpeningBalance = $this->calculateBukuKasTunaiClosingBalance($source);
+            }
+            $bankOpeningBalance = (float) ($period->bank->saldo_awal ?? 0);
+            if ($period->bank?->saldo_awal_sumber_id && ($source = $period->bank->saldoAwalSumber()->first())) {
+                $bankOpeningBalance = $this->calculateBukuBankClosingBalance($source);
+            }
+            $period->saldo_awal = $cashOpeningBalance + $bankOpeningBalance;
+            $period->pemasukan = $period->saldo_awal
+                + (float) ($period->kas_tunai->total_pemasukan ?? 0)
+                + (float) ($period->bank->total_pemasukan ?? 0);
             $period->pengeluaran = (float) ($period->kas_tunai->total_pengeluaran ?? 0) + (float) ($period->bank->total_pengeluaran ?? 0);
-            $period->saldo_awal = (float) ($period->kas_tunai->saldo_awal ?? 0) + (float) ($period->bank->saldo_awal ?? 0);
-            $period->saldo_akhir = $period->saldo_awal + $period->pemasukan - $period->pengeluaran;
+            $period->saldo_akhir = $period->pemasukan - $period->pengeluaran;
             return $period;
         })->values();
         $availableYears = $periods->pluck('tahun')->unique()->sortDesc()->values();
@@ -1044,7 +1054,8 @@ class KeuanganController extends Controller {
         // Keep the totals tied to the selected period/source, not to the text
         // search result currently visible in the table.
         $transactionEntries = $entries->reject(fn ($entry) => $entry['transaksi'] === 'Sisa Saldo Bulan Sebelumnya');
-        $totalPemasukan = $transactionEntries->sum(fn ($entry) => (float) ($entry['pemasukan'] ?? 0));
+        $totalPemasukan = ($displayOpeningBalanceCents / 100)
+            + $transactionEntries->sum(fn ($entry) => (float) ($entry['pemasukan'] ?? 0));
         $totalPengeluaran = $transactionEntries->sum(fn ($entry) => (float) ($entry['pengeluaran'] ?? 0));
 
         if ($search !== '') {

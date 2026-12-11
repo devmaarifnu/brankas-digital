@@ -22,8 +22,8 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'username' => 'required',
-            'password' => 'required',
+            'username' => 'required|string|max:255',
+            'password' => 'required|string|max:1024',
         ];
     }
 
@@ -34,7 +34,9 @@ class LoginRequest extends FormRequest
     {
         return [
             'username.required' => 'Silakan masukkan username Anda.',
+            'username.max' => 'Username tidak boleh lebih dari 255 karakter.',
             'password.required' => 'Silakan masukkan password Anda.',
+            'password.max' => 'Password terlalu panjang.',
         ];
     }
 }

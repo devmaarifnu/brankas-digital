@@ -22,8 +22,10 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -101,10 +103,25 @@ class AuthController extends Controller
     public function loginProses(LoginRequest $request)
     {
         try {
+            $throttleKey = Str::transliterate(Str::lower($request->input('username')).'|'.$request->ip());
+
+            if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                return redirect()->back()
+                    ->withInput($request->only('username'))
+                    ->withErrors(['username' => 'Terlalu banyak percobaan masuk. Coba lagi dalam satu menit.']);
+            }
+
             if (!Auth::attempt($request->only('username', 'password')))
             {
-                return redirect()->back()->with('error', 'Invalid username or password');
+                RateLimiter::hit($throttleKey, 60);
+
+                return redirect()->back()
+                    ->withInput($request->only('username'))
+                    ->with('error', 'Username atau password salah.');
             }
+
+            RateLimiter::clear($throttleKey);
+            $request->session()->regenerate();
 
             return redirect()->route('handover.index');
 

@@ -188,7 +188,7 @@ Route::middleware('mustlogin')->group(function () {
  */
 Route::prefix("auth")->group(function () {
     Route::get('forgot', [ForgotPasswordController::class, 'showForgetPasswordForm'])->name('forgot');
-    Route::post('forgot', [ForgotPasswordController::class, 'submitForgetPasswordForm'])->name('forget.send');
+    Route::post('forgot', [ForgotPasswordController::class, 'submitForgetPasswordForm'])->middleware('throttle:5,1')->name('forget.send');
     Route::get('reset/{token}', [ForgotPasswordController::class, 'showResetPasswordForm'])->name('reset');
-    Route::post('reset', [ForgotPasswordController::class, 'submitResetPasswordForm'])->name('reset.send');
+    Route::post('reset', [ForgotPasswordController::class, 'submitResetPasswordForm'])->middleware('throttle:10,1')->name('reset.send');
 });

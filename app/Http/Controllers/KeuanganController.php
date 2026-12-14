@@ -4,7 +4,6 @@ use App\Exports\BukuKasTunaiExport;
 use App\Exports\BukuBankExport;
 use App\Models\KeuanganPengajuan;
 use App\Models\KeuanganDokumen;
-use App\Models\KeuanganRekapBulanan;
 use App\Models\KeuanganRekapTahunan;
 use App\Models\KeuanganBukuKasTunai;
 use App\Models\KeuanganBukuBank;
@@ -12,6 +11,7 @@ use App\Models\KeuanganBukuKasTunaiTransaksi;
 use App\Models\KeuanganBukuBankTransaksi;
 use App\Models\KeuanganBukuKasTunaiAkun;
 use App\Models\KeuanganBukuBankAkun;
+use App\Services\KeuanganRekapBulananService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -1069,9 +1069,77 @@ class KeuanganController extends Controller {
             'entries', 'sourceFilter', 'search', 'totalPemasukan', 'totalPengeluaran', 'openingBalanceCents', 'displayOpeningBalanceCents'
         ))->with('title', 'Buku Kas Umum');
     }
-    public function rekapBulanan() {
-        $data = KeuanganRekapBulanan::orderBy('tahun','desc')->orderBy('id','desc')->get();
-        return view('keuangan.rekap-bulanan', compact('data'))->with('title','Rekap Bulanan');
+    public function rekapBulanan(Request $request, KeuanganRekapBulananService $recapService)
+    {
+        $validated = $request->validate([
+            'bulan' => 'nullable|integer|between:1,12',
+            'tahun' => 'nullable|integer|between:2000,2100',
+            'q' => 'nullable|string|max:100',
+        ]);
+
+        $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $cashReports = KeuanganBukuKasTunai::with('transaksi')->get()
+            ->keyBy(fn ($report) => sprintf('%04d-%02d', $report->tahun, $report->bulan));
+        $bankReports = KeuanganBukuBank::with('transaksi')->get()
+            ->keyBy(fn ($report) => sprintf('%04d-%02d', $report->tahun, $report->bulan));
+        $availableYears = $cashReports->pluck('tahun')->merge($bankReports->pluck('tahun'))->unique()->sortDesc()->values();
+        $periodKeys = $cashReports->keys()->merge($bankReports->keys())->unique()->sortDesc()->values();
+        $search = trim((string) ($validated['q'] ?? ''));
+
+        $data = $periodKeys->map(function ($periodKey) use ($cashReports, $bankReports, $recapService) {
+            [$year, $month] = array_map('intval', explode('-', $periodKey));
+            $cashReport = $cashReports->get($periodKey);
+            $bankReport = $bankReports->get($periodKey);
+            $recap = $recapService->build($cashReport, $bankReport);
+
+            return (object) [
+                'bulan' => $month,
+                'tahun' => $year,
+                'kas_tunai' => $cashReport,
+                'bank' => $bankReport,
+                'pemasukan' => $recap['totalIncome'] / 100,
+                'pengeluaran' => $recap['totalExpense'] / 100,
+                'saldo_akhir' => $recap['totalBalance'] / 100,
+            ];
+        });
+
+        if (!empty($validated['bulan'])) {
+            $data = $data->where('bulan', (int) $validated['bulan']);
+        }
+        if (!empty($validated['tahun'])) {
+            $data = $data->where('tahun', (int) $validated['tahun']);
+        }
+        if ($search !== '') {
+            $needle = mb_strtolower($search);
+            $data = $data->filter(fn ($period) => str_contains(mb_strtolower(($months[$period->bulan] ?? '').' '.$period->tahun), $needle));
+        }
+        $data = $data->values();
+        $selectedMonth = $validated['bulan'] ?? '';
+        $selectedYear = $validated['tahun'] ?? '';
+
+        return view('keuangan.rekap-bulanan', compact(
+            'months', 'availableYears', 'data', 'selectedMonth', 'selectedYear', 'search'
+        ))->with('title', 'Rekap Bulanan');
+    }
+
+    public function showRekapBulanan(int $tahun, int $bulan, KeuanganRekapBulananService $recapService)
+    {
+        abort_unless($bulan >= 1 && $bulan <= 12 && $tahun >= 2000 && $tahun <= 2100, 404);
+
+        $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $availableYears = KeuanganBukuKasTunai::query()->pluck('tahun')
+            ->merge(KeuanganBukuBank::query()->pluck('tahun'))
+            ->unique()->sortDesc()->values();
+        $selectedYear = $tahun;
+        $selectedMonth = $bulan;
+        $cashReport = KeuanganBukuKasTunai::with('transaksi')->where('bulan', $bulan)->where('tahun', $tahun)->first();
+        $bankReport = KeuanganBukuBank::with('transaksi')->where('bulan', $bulan)->where('tahun', $tahun)->first();
+        abort_unless($cashReport || $bankReport, 404);
+        $recap = $recapService->build($cashReport, $bankReport);
+
+        return view('keuangan.rekap-bulanan-detail', compact(
+            'months', 'availableYears', 'selectedMonth', 'selectedYear', 'recap'
+        ))->with('title', 'Rekap Bulanan');
     }
     public function rekapTahunan() {
         $data = KeuanganRekapTahunan::orderBy('tahun','desc')->get();

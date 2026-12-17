@@ -49,7 +49,7 @@
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle small mb-0">
                     <thead style="background: #f8fafc; border-bottom: 2px solid #ebf1f6;">
                         <tr><th class="ps-3" style="width:60px">No</th><th>Uraian</th><th>Sumber</th><th class="text-end">Jumlah</th></tr>
                     </thead>

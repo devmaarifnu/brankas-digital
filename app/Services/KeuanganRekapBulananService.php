@@ -271,11 +271,20 @@ class KeuanganRekapBulananService
     private function activityRows(Collection $transactions, string $source, string $fallbackLabel): array
     {
         return $transactions->groupBy(function ($transaction) use ($fallbackLabel) {
-            $activity = trim((string) ($transaction->transaksi ?? ''));
-            return $activity !== '' ? $activity : $fallbackLabel;
-        })->map(fn (Collection $group, string $activity) =>
-            $this->row($activity, $this->sumAmount($group), $source)
-        )->values()->all();
+            $account = trim((string) ($transaction->kode_akun ?? ''));
+            if ($account !== '') {
+                return 'account:'.mb_strtolower((string) preg_replace('/\s+/u', ' ', $account));
+            }
+
+            $description = trim((string) ($transaction->transaksi ?? ''));
+            return 'description:'.mb_strtolower($description !== '' ? $description : $fallbackLabel);
+        })->map(function (Collection $group) use ($source, $fallbackLabel) {
+            $first = $group->first();
+            $account = trim((string) ($first->kode_akun ?? ''));
+            $label = $account !== '' ? $account : (trim((string) ($first->transaksi ?? '')) ?: $fallbackLabel);
+
+            return $this->row($label, $this->sumAmount($group), $source);
+        })->values()->all();
     }
 
     private function remainingRows(Collection $transactions, string $source, string $fallbackLabel): array
